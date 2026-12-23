@@ -27,12 +27,12 @@ packages:
 - **`algebraic.dist`** -- probability distribution objects with a common interface
   (`params`, `sampler`, `expectation`, etc.)
 - **`algebraic.mle`** -- maximum likelihood estimation infrastructure, defining
-  the `mle` class and generics like `params`, `nparams`, `observed_fim`, `rmap`,
+  the `mle_fit` class and generics like `params`, `nparams`, `observed_fim`, `rmap`,
   `marginal`, and `expectation`
 - **`likelihood.model`** -- likelihood model specification and Fisherian inference
 
 When you fit a model with `likelihood.model`, the result is a `fisher_mle`
-object that inherits from `algebraic.mle::mle`. This means all of the
+object that inherits from the `mle_fit` class of `algebraic.mle`. This means all of the
 `algebraic.mle` generics work on it directly:
 
 ```{r load, message=FALSE, warning=FALSE}
@@ -54,14 +54,14 @@ df <- data.frame(t = rexp(n, rate = true_lambda))
 model <- exponential_lifetime("t")
 mle_result <- fit(model)(df)
 
-# algebraic.mle generics -- these work because fisher_mle inherits from mle
+# algebraic.mle generics -- these work because fisher_mle inherits from mle_fit
 params(mle_result)
 nparams(mle_result)
 ```
 
 The MLE estimate is close to the true value (2.0), demonstrating good recovery
 with $n = 200$ observations. The `params()` and `nparams()` generics work
-identically to how they work on native `algebraic.mle::mle` objects -- because
+identically to how they work on native `algebraic.mle` objects, because
 `fisher_mle` inherits from that class, the entire `algebraic.mle` interface is
 available without any adapter code.
 
