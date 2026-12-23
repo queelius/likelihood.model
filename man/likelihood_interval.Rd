@@ -34,20 +34,25 @@ Unlike confidence intervals, likelihood intervals make no probability
 statements about the parameter. They simply identify the set of
 parameter values that are well-supported by the data.
 
-Common choices for k:
+Common choices for k, with the coverage of the interval in large samples:
 \itemize{
-\item k = 8: 1/8 likelihood interval (~95\% CI equivalent)
-\item k = 15: 1/15 likelihood interval (~99\% CI equivalent)
-\item k = 32: 1/32 likelihood interval (~99.9\% CI equivalent)
+\item k = 8: about 96\%
+\item k = 15: about 98\%
+\item k = 32: about 99\%
 }
 
 For multivariate parameters, specify \code{param} to get a profile likelihood
 interval for that parameter (profiling over the others).
 
+Each bound is found by walking outward from the estimate until the relative
+likelihood falls below 1/k. The walk turns back where the likelihood cannot be
+evaluated, so an estimate close to the edge of its domain is not a problem.
+A bound that is not found is \code{NA}, with a warning.
+
 Profiling uses local BFGS optimization with a Nelder-Mead fallback when
 derivatives cross a parameter-domain boundary or optimization fails. Both
 start from the fitted nuisance parameters; neither infers constraints from
-parameter signs. Failed profiles return \code{NA} with a warning. Coupled domains
-can make the starting values infeasible at some profile values; an \code{NA}
-then indicates unavailable optimization, not an empty likelihood interval.
+parameter signs. Coupled domains can make the starting values infeasible at
+some profile values; an \code{NA} then indicates unavailable optimization, not an
+empty likelihood interval.
 }

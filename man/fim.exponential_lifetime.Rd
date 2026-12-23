@@ -12,8 +12,12 @@
 \item{...}{Additional arguments (ignored)}
 }
 \value{
-A function(theta, n_obs, ...) computing the FIM
+A function(theta, n_obs, ..., censor_time = Inf) computing the FIM
 }
 \description{
-Returns the analytical FIM: n / lambda^2 (1x1 matrix).
+Returns the analytical FIM (1x1 matrix). Without censoring it is
+n / lambda^2. If every unit is right-censored at \code{censor_time} it is
+n (1 - exp(-lambda * censor_time)) / lambda^2, the expected number of exact
+observations over lambda^2. As in \code{rdata()}, \code{censor_time} applies only to a
+model with a censoring column.
 }

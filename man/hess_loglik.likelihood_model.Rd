@@ -9,7 +9,8 @@
 \arguments{
 \item{model}{The likelihood model}
 
-\item{control}{Custom arguments to pass to \code{numDeriv::hessian}.}
+\item{control}{Custom arguments to pass to \code{numDeriv::hessian}. If given,
+they are used as they are, with the fixed steps of \code{numDeriv}.}
 
 \item{...}{Additional arguments (to pass into \code{loglik})}
 }
@@ -22,4 +23,11 @@ In case a \code{hess_loglik} method is not provided, this function will be
 used.
 It computes the hessian of the log-likelihood function using numerical
 differentiation.
+}
+\details{
+By default it uses \code{\link[algebraic.mle:numerical_fim]{algebraic.mle::numerical_fim()}}, whose steps suit the
+scale of each parameter, so standard errors do not depend on the units or
+the origin of the data. Where that is not available, for example because the
+log-likelihood is flat in some parameter, it uses \code{numDeriv::hessian} with
+steps that are reduced to suit the log-likelihood.
 }

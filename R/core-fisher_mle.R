@@ -30,8 +30,13 @@ fisher_mle <- function(par, vcov = NULL, loglik_val, hessian = NULL,
 
   if (is.null(vcov) && !is.null(hessian)) {
     info <- -hessian
+    # Invert in units that put ones on the diagonal, so that parameters of very
+    # different sizes, such as a shape of 2 and a scale of 1e9, do not make the
+    # matrix look singular.
+    unit <- 1 / sqrt(abs(diag(as.matrix(info))))
+    unit[!is.finite(unit)] <- 1
     vcov <- tryCatch(
-      solve(info),
+      solve(info * outer(unit, unit)) * outer(unit, unit),
       error = function(e) {
         warning("Hessian not invertible, vcov set to NULL")
         NULL
@@ -375,22 +380,25 @@ mse.fisher_mle <- function(x, theta = NULL, ..., model = NULL, n_sim = 1000) {
 #' Bootstrap MLE Estimate
 #'
 #' Creates a `fisher_boot` object representing bootstrap-based inference
-#' for maximum likelihood estimates.
+#' for maximum likelihood estimates. Replicates with missing values, such as
+#' resamples that could not be fitted, are left out.
 #'
 #' @param boot_result Result from boot::boot()
 #' @param original_mle The original fisher_mle object
 #' @return An object of class `c("fisher_boot", "fisher_mle", "mle_fit", "boot")`
 #' @export
 fisher_boot <- function(boot_result, original_mle) {
+  fitted <- rowSums(is.na(boot_result$t)) == 0
+  replicates <- boot_result$t[fitted, , drop = FALSE]
   structure(
     list(
       par = boot_result$t0,
-      replicates = boot_result$t,
-      vcov = cov(boot_result$t),
+      replicates = replicates,
+      vcov = cov(replicates),
       loglik = original_mle$loglik,
       hessian = original_mle$hessian,
       nobs = original_mle$nobs,
-      R = boot_result$R,
+      R = nrow(replicates),
       boot = boot_result,
       converged = TRUE
     ),

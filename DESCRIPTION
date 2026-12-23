@@ -13,7 +13,7 @@ Description: Facilitates building likelihood models in the Fisherian tradition
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends:
-    algebraic.mle (>= 2.0.0)
+    algebraic.mle (>= 2.0.3)
 Imports:
     algebraic.dist,
     generics,

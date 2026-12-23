@@ -7,7 +7,7 @@
 #' The `likelihood_model` "concept" -- an abstract interface that any model
 #' can implement. At minimum, implement [loglik()]. Optionally provide
 #' [score()] and [hess_loglik()] for analytical derivatives; defaults use
-#' numerical differentiation via `numDeriv`.
+#' numerical differentiation.
 #'
 #' **Core Infrastructure**:
 #' \itemize{
@@ -91,8 +91,14 @@ score <- function(model, ...) {
 #'
 #' In case a `score` method is not provided, this function will be used.
 #' It computes the score by numerical differentiation of the log-likelihood.
+#'
+#' By default the step for each parameter is reduced until the log-likelihood
+#' is finite and changes smoothly across it. The score is then accurate for very
+#' small parameters, such as a failure rate per hour, and for parameters that
+#' are large next to their standard errors, such as a location far from zero.
 #' @param model The likelihood model
-#' @param control Custom arguments to pass to `numDeriv::grad`.
+#' @param control Custom arguments to pass to `numDeriv::grad`. If given, they
+#'   are used as they are, with the fixed steps of `numDeriv`.
 #' @param ... Additional arguments (to pass into `loglik`)
 #' @return A function to compute the score given a data frame and parameters
 #' @importFrom numDeriv grad
@@ -103,10 +109,17 @@ score.likelihood_model <- function(model, control = list(), ...) {
     side = NULL,
     method.args = list(r = 6)
   )
+  use_scaled_steps <- length(control) == 0L
   control <- modifyList(defaults, control)
   ll <- loglik(model, ...)
   function(df, par, ...) {
     stopifnot(!is.null(df), !is.null(par))
+    if (use_scaled_steps) {
+      f <- function(par) ll(df, par, ...)
+      h <- .derivative_steps(f, par, 1e-4 * pmax(abs(par), 1))
+      return(grad(function(z) f(par + z * h), numeric(length(par)),
+                  method.args = list(eps = 1, r = 4)) / unname(h))
+    }
     grad(
       func = ll,
       x = par,
@@ -117,6 +130,30 @@ score.likelihood_model <- function(model, control = list(), ...) {
       ...
     )
   }
+}
+
+# Steps for numerical derivatives of a log-likelihood. A step that is fixed, or
+# proportional to the parameter, is wrong when the log-likelihood varies on a
+# much smaller scale. Reduce each step from `start` until the log-likelihood is
+# finite on both sides and bends by at most 0.005, about 0.1 standard errors.
+.derivative_steps <- function(ll, par, start) {
+  ll0 <- ll(par)
+  probe <- function(par) {
+    tryCatch(suppressWarnings(ll(par)), error = function(e) NA_real_)
+  }
+  for (i in seq_along(par)) {
+    h <- start[i]
+    for (attempt in 1:50) {
+      e <- replace(numeric(length(par)), i, h)
+      bend <- abs(probe(par + e) + probe(par - e) - 2 * ll0) / 2
+      if (is.finite(bend) && bend <= 0.005) {
+        start[i] <- h
+        break
+      }
+      h <- h / 4
+    }
+  }
+  start
 }
 
 #' Hessian of log-likelihood method
@@ -140,12 +177,20 @@ hess_loglik <- function(model, ...) {
 #' It computes the hessian of the log-likelihood function using numerical
 #' differentiation.
 #'
+#' By default it uses [algebraic.mle::numerical_fim()], whose steps suit the
+#' scale of each parameter, so standard errors do not depend on the units or
+#' the origin of the data. Where that is not available, for example because the
+#' log-likelihood is flat in some parameter, it uses `numDeriv::hessian` with
+#' steps that are reduced to suit the log-likelihood.
+#'
 #' @param model The likelihood model
 #' @param ... Additional arguments (to pass into `loglik`)
-#' @param control Custom arguments to pass to `numDeriv::hessian`.
+#' @param control Custom arguments to pass to `numDeriv::hessian`. If given,
+#'   they are used as they are, with the fixed steps of `numDeriv`.
 #' @return A function(df, par, ...) that computes the Hessian matrix of the
 #'   log-likelihood evaluated at `par` given data `df`.
 #' @importFrom numDeriv hessian
+#' @importFrom algebraic.mle numerical_fim
 #' @export
 hess_loglik.likelihood_model <- function(model, control = list(), ...) {
   defaults <- list(
@@ -153,10 +198,20 @@ hess_loglik.likelihood_model <- function(model, control = list(), ...) {
     side = NULL,
     method.args = list(r = 6)
   )
+  use_scaled_steps <- length(control) == 0L
   control <- modifyList(defaults, control)
   ll <- loglik(model, ...)
   function(df, par, ...) {
     stopifnot(!is.null(df), !is.null(par))
+    if (use_scaled_steps) {
+      f <- function(par) ll(df, par, ...)
+      information <- numerical_fim(f, par)
+      if (!is.null(information)) return(-information)
+      h <- .derivative_steps(f, par, 0.1 * pmax(abs(par), 1e-3))
+      return(hessian(function(z) f(par + z * h), numeric(length(par)),
+                     method.args = list(eps = 1, r = 4)) /
+               outer(unname(h), unname(h)))
+    }
     hessian(
       func = ll,
       x = par,

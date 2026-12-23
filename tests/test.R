@@ -774,6 +774,12 @@ test_that("FIM equals n/lambda^2", {
   }
 })
 
+test_that("FIM counts only the observations expected to be exact", {
+  model <- exponential_lifetime("t", censor_col = "status")
+  information <- fim(model)(2, 200, censor_time = 0.3)
+  expect_equal(as.numeric(information), 200 * (1 - exp(-0.6)) / 4)
+})
+
 test_that("full Fisherian inference works with exponential_lifetime", {
   set.seed(4008)
   lambda_true <- 2.0
@@ -808,6 +814,14 @@ test_that("exponential_lifetime errors with no exact observations", {
   model <- exponential_lifetime("t", censor_col = "status")
 
   expect_error(fit(model)(df), "no exact")
+})
+
+test_that("exponential_lifetime rejects unknown censoring codes", {
+  model <- exponential_lifetime("t", censor_col = "status")
+  for (code in c("left", "Exact", NA)) {
+    df <- data.frame(t = c(1, 2, 3), status = c("exact", "right", code))
+    expect_error(fit(model)(df), "status")
+  }
 })
 
 test_that("exponential_lifetime rdata generates correct data", {

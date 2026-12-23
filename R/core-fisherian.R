@@ -56,6 +56,36 @@ NULL
   NA_real_
 }
 
+# Walk outward from the estimate until `excess`, which is positive inside the
+# interval, turns negative, then solve for the crossing. Where `excess` cannot be
+# evaluated, halve the distance back to the last point inside.
+.interval_bound <- function(excess, estimate, direction, scale) {
+  evaluate <- function(theta) {
+    tryCatch(suppressWarnings(excess(theta)), error = function(e) NA_real_)
+  }
+  tol <- 1e-6 * scale
+  inside <- estimate
+  invalid <- NULL
+  step <- direction * scale / 2
+  for (attempt in 1:200) {
+    outside <- if (is.null(invalid)) inside + step else (inside + invalid) / 2
+    value <- evaluate(outside)
+    if (is.na(value)) {
+      invalid <- outside
+      if (abs(invalid - inside) < tol) break
+    } else if (value < 0) {
+      return(tryCatch(
+        uniroot(evaluate, sort(c(inside, outside)), tol = tol)$root,
+        error = function(e) NA_real_
+      ))
+    } else {
+      inside <- outside
+      step <- 2 * step
+    }
+  }
+  NA_real_
+}
+
 
 #' Support Function (Log Relative Likelihood)
 #'
@@ -93,9 +123,9 @@ support.fisher_mle <- function(x, theta, data, model, ...) {
 #'
 #' The relative likelihood is always between 0 and 1, with maximum 1 at the MLE.
 #' Common cutoff values:
-#' - R >= 0.15 (k=8): roughly equivalent to 95% confidence
-#' - R >= 0.10 (k=10): more conservative
-#' - R >= 0.05 (k=20): very conservative
+#' - R >= 1/8 = 0.125: roughly equivalent to 95% confidence
+#' - R >= 1/10 = 0.10: more conservative
+#' - R >= 1/20 = 0.05: very conservative
 #'
 #' @param x A fisher_mle object
 #' @param theta Parameter value(s) to evaluate
@@ -124,20 +154,25 @@ relative_likelihood.fisher_mle <- function(x, theta, data, model, ...) {
 #' statements about the parameter. They simply identify the set of
 #' parameter values that are well-supported by the data.
 #'
-#' Common choices for k:
-#' - k = 8: 1/8 likelihood interval (~95% CI equivalent)
-#' - k = 15: 1/15 likelihood interval (~99% CI equivalent)
-#' - k = 32: 1/32 likelihood interval (~99.9% CI equivalent)
+#' Common choices for k, with the coverage of the interval in large samples:
+#' - k = 8: about 96%
+#' - k = 15: about 98%
+#' - k = 32: about 99%
 #'
 #' For multivariate parameters, specify `param` to get a profile likelihood
 #' interval for that parameter (profiling over the others).
 #'
+#' Each bound is found by walking outward from the estimate until the relative
+#' likelihood falls below 1/k. The walk turns back where the likelihood cannot be
+#' evaluated, so an estimate close to the edge of its domain is not a problem.
+#' A bound that is not found is `NA`, with a warning.
+#'
 #' Profiling uses local BFGS optimization with a Nelder-Mead fallback when
 #' derivatives cross a parameter-domain boundary or optimization fails. Both
 #' start from the fitted nuisance parameters; neither infers constraints from
-#' parameter signs. Failed profiles return `NA` with a warning. Coupled domains
-#' can make the starting values infeasible at some profile values; an `NA`
-#' then indicates unavailable optimization, not an empty likelihood interval.
+#' parameter signs. Coupled domains can make the starting values infeasible at
+#' some profile values; an `NA` then indicates unavailable optimization, not an
+#' empty likelihood interval.
 #'
 #' @param x A fisher_mle object
 #' @param data Data frame used for likelihood computation
@@ -166,90 +201,45 @@ likelihood_interval.fisher_mle <- function(x, data, model, k = 8,
     param <- seq_len(p)
   } else if (is.character(param)) {
     param <- match(param, names(theta_hat))
+    if (anyNA(param)) stop("'param' does not name a fitted parameter")
   }
 
-  # Get reasonable search bounds from Wald interval
   se_vals <- se(x)
-  # Use wider search range than Wald CI
-  search_mult <- sqrt(2 * k)
 
   result <- matrix(NA_real_, nrow = length(param), ncol = 2)
   colnames(result) <- c("lower", "upper")
 
   for (i in seq_along(param)) {
     idx <- param[i]
-    se_i <- se_vals[idx]
-    mle_i <- theta_hat[idx]
-    root_tol <- 1e-6 * .profile_parameter_scale(mle_i, se_i)
+    other_idx <- setdiff(seq_len(p), idx)
+    init_other <- theta_hat[other_idx]
 
-    if (p == 1) {
-      # Univariate case: direct root finding
-      support_fn <- function(theta_val) {
-        ll(data, theta_val, ...) - ll_max - target_support
+    # Support of a value of parameter idx, with the others optimized out. A
+    # fitted value does not define a parameter's domain. Optimize in the original
+    # coordinates; the model likelihood defines validity.
+    profile_support <- function(theta_i) {
+      loglik_at <- function(other_params) {
+        theta_full <- theta_hat
+        theta_full[idx] <- theta_i
+        theta_full[other_idx] <- other_params
+        ll(data, theta_full, ...)
       }
-
-      # Find lower bound
-      lower_search <- mle_i - search_mult * se_i
-      result[i, 1] <- tryCatch({
-        uniroot(support_fn, c(lower_search, mle_i),
-                extendInt = "yes", tol = root_tol)$root
-      }, error = function(e) NA_real_)
-
-      # Find upper bound
-      upper_search <- mle_i + search_mult * se_i
-      result[i, 2] <- tryCatch({
-        uniroot(support_fn, c(mle_i, upper_search),
-                extendInt = "yes", tol = root_tol)$root
-      }, error = function(e) NA_real_)
-
-    } else {
-      # Multivariate case: profile likelihood
-      # For parameter idx, optimize over all other parameters
-
-      profile_support <- function(theta_i) {
-        # Fix parameter idx at theta_i, optimize over others
-        other_idx <- setdiff(seq_len(p), idx)
-        init_other <- theta_hat[other_idx]
-
-        if (length(other_idx) == 0) {
-          # Only one parameter
-          theta_full <- theta_i
-          names(theta_full) <- names(theta_hat)
-          return(ll(data, theta_full, ...) - ll_max)
-        }
-
-        # A fitted value does not define a parameter's domain. Optimize in
-        # the original coordinates; the model likelihood defines validity.
-        nuisance_loglik <- function(other_params) {
-          theta_full <- numeric(p)
-          theta_full[idx] <- theta_i
-          theta_full[other_idx] <- other_params
-          names(theta_full) <- names(theta_hat)
-          ll(data, theta_full, ...)
-        }
-        .profile_optimum(nuisance_loglik, init_other,
-          .profile_parameter_scale(init_other, se_vals[other_idx])) - ll_max
-      }
-
-      # Root finding for profile
-      profile_root <- function(theta_i) {
-        profile_support(theta_i) - target_support
-      }
-
-      # Find lower bound
-      lower_search <- mle_i - search_mult * se_i
-      result[i, 1] <- tryCatch({
-        uniroot(profile_root, c(lower_search, mle_i),
-                tol = root_tol)$root
-      }, error = function(e) NA_real_)
-
-      # Find upper bound
-      upper_search <- mle_i + search_mult * se_i
-      result[i, 2] <- tryCatch({
-        uniroot(profile_root, c(mle_i, upper_search),
-                tol = root_tol)$root
-      }, error = function(e) NA_real_)
+      if (length(other_idx) == 0) return(loglik_at(init_other) - ll_max)
+      .profile_optimum(loglik_at, init_other,
+        .profile_parameter_scale(init_other, se_vals[other_idx])) - ll_max
     }
+
+    scale <- .profile_parameter_scale(theta_hat[[idx]], se_vals[[idx]])
+    for (side in 1:2) {
+      result[i, side] <- .interval_bound(
+        function(theta_i) profile_support(theta_i) - target_support,
+        theta_hat[[idx]], direction = c(-1, 1)[side], scale = scale)
+    }
+  }
+
+  if (anyNA(result)) {
+    warning("Some likelihood interval bounds were not found and are NA",
+            call. = FALSE)
   }
 
   if (!is.null(names(theta_hat))) {

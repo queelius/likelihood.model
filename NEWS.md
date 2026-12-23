@@ -1,3 +1,43 @@
+# likelihood.model (development version)
+
+This version corrects wrong results that were returned without an error. Users
+of `fit()`, `sampler()`, `likelihood_interval()` or `fim()` should read the
+items below and recompute where they apply. Models that supply their own `fit()`
+method and derivatives are affected only by the items on `sampler()` and
+`likelihood_interval()`. `algebraic.mle` with `numerical_fim()` is required.
+
+* `fit()` could return its starting value, or stop short of the maximum, and
+  report `converged = TRUE` when a parameter was large, such as a rate per second
+  near 1e5. It now measures the distance to the maximum in standard errors,
+  continues if it stopped short, and sets `converged = FALSE` if it cannot get
+  there. Recompute fits whose parameters are far from 1 in size.
+* Standard errors from the default `hess_loglik()` were wrong when a parameter
+  was more than about 1000 times its standard error. For a logistic location near
+  1e5 with standard error 0.55 it reported 2.5. The default `score()` had the same
+  problem, and both failed with an error for parameters below about 2e-5, such as
+  a failure rate per hour. Both now use steps that suit the log-likelihood. The
+  default Monte Carlo `fim()` benefits too, and is slower.
+* Standard errors were `NA` when parameters differed in size by a factor of about
+  1e8 or more, such as a Weibull shape and a scale of 1e9.
+* `sampler()` ignored extra arguments, such as a censoring time, `method` or
+  `control`, in every bootstrap refit, so it bootstrapped a different model.
+  Recompute bootstraps that passed any. A resample that cannot be fitted no longer
+  stops the bootstrap: it is left out, with a warning that gives the number.
+* `likelihood_interval()` dropped the parameter name in models with one parameter.
+  A model that matches parameters by name, such as one built with
+  `likelihood.contr` that leaves out the first parameter of a distribution, got
+  the interval of another parameter. Recompute those intervals.
+* `likelihood_interval()` returned `NA` in small samples when its search left the
+  parameter's domain. Bounds that are not found now always give a warning.
+* `fim()` for `exponential_lifetime()` ignored `censor_time` and overstated the
+  information. Recompute any design that used it with censoring.
+* `fit()` ignored `lower` and `upper`, so bounds given with `L-BFGS-B` had no
+  effect and `Brent` always failed. Recompute fits where a bound matters.
+* `exponential_lifetime()` counted unknown censoring codes, such as `"left"` or
+  `"Exact"`, as right-censored, and `NA` as exact. They are now errors.
+* The README showed functions that were removed in 1.0.0. The documented coverage
+  of the 1/15 and 1/32 likelihood intervals was too high: it is about 98% and 99%.
+
 # likelihood.model 1.0.2
 
 * Both profile APIs share a checked nuisance optimizer with a derivative-free
