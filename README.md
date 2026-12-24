@@ -134,8 +134,8 @@ does.
 
 Fitted models work with
 [algebraic.mle](https://github.com/queelius/algebraic.mle), for example
-`rmap()` for the delta method and `marginal()` for a subset of the
-parameters.
+`rmap()` for a function of the parameters, with standard errors from the
+delta method, and `marginal()` for a subset of the parameters.
 
 ## Learn more
 

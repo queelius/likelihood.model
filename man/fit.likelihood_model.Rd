@@ -57,6 +57,20 @@ small. The solver therefore checks the length of the Newton step from the
 solution, in standard errors. If it is more than 0.01, the search continues
 from there with each parameter measured in standard errors. If the result is
 still more than 0.1 standard errors from the maximum, \code{converged} is \code{FALSE}.
-\code{SANN} results are not checked. Where the information matrix is not positive
-definite, \code{converged} is what \code{optim} reported.
+For \code{SANN} the distance is not checked, so follow it with a local search.
+
+If the score or the Hessian at the solution is not finite, the distance cannot
+be judged and \code{converged} is \code{FALSE}. The solution may then be no better than
+the starting value. This also happens when the estimate is right but lies at
+the edge of the support, as for the threshold of a shifted exponential
+distribution, or at a bound very close to the edge of the parameter's domain,
+such as \code{lower = 1e-8} for a proportion.
+
+If the Hessian is finite but the information matrix is not positive definite,
+\code{converged} is what \code{optim} reported. \code{TRUE} then only means that \code{optim}
+stopped improving the log-likelihood. It does not show that the solution is a
+maximum: it can be a saddle point, or one of many equally good solutions, as
+when the data determine only the sum of two rates. Do not use the standard
+errors in that case. Look at \code{eigen(observed_fim(mle))} and try other starting
+values.
 }

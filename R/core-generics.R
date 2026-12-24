@@ -92,62 +92,72 @@ score <- function(model, ...) {
 #' In case a `score` method is not provided, this function will be used.
 #' It computes the score by numerical differentiation of the log-likelihood.
 #'
-#' By default the step for each parameter is reduced until the log-likelihood
-#' is finite and changes smoothly across it. The score is then accurate for very
-#' small parameters, such as a failure rate per hour, and for parameters that
-#' are large next to their standard errors, such as a location far from zero.
+#' The step for each parameter is reduced until the log-likelihood is finite and
+#' changes smoothly across it. The score is then accurate for very small
+#' parameters, such as a failure rate per hour, and for parameters that are large
+#' next to their standard errors, such as a location far from zero.
 #' @param model The likelihood model
-#' @param control Custom arguments to pass to `numDeriv::grad`. If given, they
-#'   are used as they are, with the fixed steps of `numDeriv`.
+#' @param control Options for `numDeriv::grad`: `method`, `side` and
+#'   `method.args`. If you set `eps` or `d` in `method.args`, the steps of
+#'   `numDeriv` are used as they are. Those are fixed for parameters below about
+#'   2e-5, and for every parameter if `method = "simple"`.
 #' @param ... Additional arguments (to pass into `loglik`)
 #' @return A function to compute the score given a data frame and parameters
 #' @importFrom numDeriv grad
 #' @export
 score.likelihood_model <- function(model, control = list(), ...) {
-  defaults <- list(
-    method = "Richardson",
-    side = NULL,
-    method.args = list(r = 6)
-  )
-  use_scaled_steps <- length(control) == 0L
-  control <- modifyList(defaults, control)
+  method <- modifyList(list(method = "Richardson"), control)$method
   ll <- loglik(model, ...)
   function(df, par, ...) {
     stopifnot(!is.null(df), !is.null(par))
-    if (use_scaled_steps) {
-      f <- function(par) ll(df, par, ...)
-      h <- .derivative_steps(f, par, 1e-4 * pmax(abs(par), 1))
-      return(grad(function(z) f(par + z * h), numeric(length(par)),
-                  method.args = list(eps = 1, r = 4)) / unname(h))
+    f <- function(par) ll(df, par, ...)
+    if (.has_own_steps(control)) {
+      return(grad(f, par, method = method, side = control$side,
+                  method.args = as.list(control$method.args)))
     }
-    grad(
-      func = ll,
-      x = par,
-      method = control$method,
-      side = control$side,
-      method.args = control$method.args,
-      df = df,
-      ...
-    )
+    h <- .derivative_steps(f, par, 1e-4 * pmax(abs(par), 1), control$side)
+    # A one-sided difference needs a shorter step than an extrapolated one
+    eps <- if (method == "simple") 0.01 else 1
+    grad(function(z) f(par + z * h), numeric(length(par)), method = method,
+         side = control$side,
+         method.args = c(list(eps = eps), control$method.args)) / unname(h)
   }
+}
+
+.has_own_steps <- function(control) {
+  any(c("eps", "d") %in% names(control$method.args))
 }
 
 # Steps for numerical derivatives of a log-likelihood. A step that is fixed, or
 # proportional to the parameter, is wrong when the log-likelihood varies on a
 # much smaller scale. Reduce each step from `start` until the log-likelihood is
 # finite on both sides and bends by at most 0.005, about 0.1 standard errors.
-.derivative_steps <- function(ll, par, start) {
+# With `side` 1 or -1 for a parameter, as in numDeriv::grad, only look there.
+#
+# Next to the edge of the support the only finite steps can be so short that
+# rounding error hides the curvature. With `curvature = TRUE` such a step is not
+# used. `start` is kept instead, which crosses the edge, so the second derivative
+# is not finite, rather than a number made of rounding error.
+.derivative_steps <- function(ll, par, start, side = NULL, curvature = FALSE) {
+  side <- if (is.null(side)) 0 * par else ifelse(is.na(side), 0, side)
   ll0 <- ll(par)
-  probe <- function(par) {
-    tryCatch(suppressWarnings(ll(par)), error = function(e) NA_real_)
+  rounding <- .Machine$double.eps * max(1, abs(ll0))
+  change <- function(par) {
+    tryCatch(suppressWarnings(ll(par)), error = function(e) NA_real_) - ll0
   }
   for (i in seq_along(par)) {
     h <- start[i]
     for (attempt in 1:50) {
+      if (par[i] + h == par[i]) break
       e <- replace(numeric(length(par)), i, h)
-      bend <- abs(probe(par + e) + probe(par - e) - 2 * ll0) / 2
+      middle <- if (side[i] == 0) 0 else change(par + side[i] * e)
+      ends <- c(change(par + (side[i] - 1) * e), change(par + (side[i] + 1) * e))
+      bend <- abs(sum(ends) - 2 * middle) / 2
       if (is.finite(bend) && bend <= 0.005) {
-        start[i] <- h
+        size <- max(abs(ends))
+        hidden <- h < start[i] && size > 0 && bend < 1e3 * rounding &&
+          size^2 < 5e5 * rounding
+        if (!(curvature && hidden)) start[i] <- h
         break
       }
       h <- h / 4
@@ -183,44 +193,40 @@ hess_loglik <- function(model, ...) {
 #' log-likelihood is flat in some parameter, it uses `numDeriv::hessian` with
 #' steps that are reduced to suit the log-likelihood.
 #'
+#' At the edge of the support, such as the smallest observation for the
+#' threshold of a shifted exponential distribution, the second derivative cannot
+#' be measured. The Hessian then contains `NaN` or infinite values.
+#'
 #' @param model The likelihood model
 #' @param ... Additional arguments (to pass into `loglik`)
-#' @param control Custom arguments to pass to `numDeriv::hessian`. If given,
-#'   they are used as they are, with the fixed steps of `numDeriv`.
+#' @param control Options for `numDeriv::hessian`: `method` and `method.args`.
+#'   If given, `numDeriv::hessian` is used in place of
+#'   [algebraic.mle::numerical_fim()]. If you set `eps` or `d` in `method.args`,
+#'   the steps of `numDeriv` are used as they are: 10 percent of the parameter,
+#'   and fixed for parameters below about 2e-5.
 #' @return A function(df, par, ...) that computes the Hessian matrix of the
 #'   log-likelihood evaluated at `par` given data `df`.
 #' @importFrom numDeriv hessian
 #' @importFrom algebraic.mle numerical_fim
 #' @export
 hess_loglik.likelihood_model <- function(model, control = list(), ...) {
-  defaults <- list(
-    method = "Richardson",
-    side = NULL,
-    method.args = list(r = 6)
-  )
-  use_scaled_steps <- length(control) == 0L
-  control <- modifyList(defaults, control)
+  method <- modifyList(list(method = "Richardson"), control)$method
   ll <- loglik(model, ...)
   function(df, par, ...) {
     stopifnot(!is.null(df), !is.null(par))
-    if (use_scaled_steps) {
-      f <- function(par) ll(df, par, ...)
+    f <- function(par) ll(df, par, ...)
+    if (.has_own_steps(control)) {
+      return(hessian(f, par, method = method,
+                     method.args = as.list(control$method.args)))
+    }
+    if (length(control) == 0L) {
       information <- numerical_fim(f, par)
       if (!is.null(information)) return(-information)
-      h <- .derivative_steps(f, par, 0.1 * pmax(abs(par), 1e-3))
-      return(hessian(function(z) f(par + z * h), numeric(length(par)),
-                     method.args = list(eps = 1, r = 4)) /
-               outer(unname(h), unname(h)))
     }
-    hessian(
-      func = ll,
-      x = par,
-      method = control$method,
-      side = control$side,
-      method.args = control$method.args,
-      df = df,
-      ...
-    )
+    h <- .derivative_steps(f, par, 0.1 * pmax(abs(par), 1e-3), curvature = TRUE)
+    hessian(function(z) f(par + z * h), numeric(length(par)), method = method,
+            method.args = c(list(eps = 1), control$method.args)) /
+      outer(unname(h), unname(h))
   }
 }
 

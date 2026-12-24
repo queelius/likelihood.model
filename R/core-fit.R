@@ -37,8 +37,22 @@ NULL
 #' solution, in standard errors. If it is more than 0.01, the search continues
 #' from there with each parameter measured in standard errors. If the result is
 #' still more than 0.1 standard errors from the maximum, `converged` is `FALSE`.
-#' `SANN` results are not checked. Where the information matrix is not positive
-#' definite, `converged` is what `optim` reported.
+#' For `SANN` the distance is not checked, so follow it with a local search.
+#'
+#' If the score or the Hessian at the solution is not finite, the distance cannot
+#' be judged and `converged` is `FALSE`. The solution may then be no better than
+#' the starting value. This also happens when the estimate is right but lies at
+#' the edge of the support, as for the threshold of a shifted exponential
+#' distribution, or at a bound very close to the edge of the parameter's domain,
+#' such as `lower = 1e-8` for a proportion.
+#'
+#' If the Hessian is finite but the information matrix is not positive definite,
+#' `converged` is what `optim` reported. `TRUE` then only means that `optim`
+#' stopped improving the log-likelihood. It does not show that the solution is a
+#' maximum: it can be a saddle point, or one of many equally good solutions, as
+#' when the data determine only the sum of two rates. Do not use the standard
+#' errors in that case. Look at `eigen(observed_fim(mle))` and try other starting
+#' values.
 #'
 #' @param object The `likelihood_model` object
 #' @param ... Additional arguments to pass into the likelihood model's
@@ -98,10 +112,10 @@ fit.likelihood_model <- function(object, ...) {
 
     best <- maximize(par, 0, 1, 0, control)
     converged <- best$optim$convergence == 0
+    check <- .check_maximum(best, lower, upper)
     if (converged && method != "SANN") {
       control$parscale <- NULL
       for (restart in 1:5) {
-        check <- .check_maximum(best, lower, upper)
         if (!isTRUE(check$distance > 0.01)) break
         # Subtracting ll0 with |ll - ll0| near 1 keeps the relative tolerance of
         # optim meaningful when the log-likelihood itself is large.
@@ -113,14 +127,15 @@ fit.likelihood_model <- function(object, ...) {
         if (is.null(candidate) ||
             !isTRUE(candidate$optim$value > best$optim$value)) break
         best <- candidate
+        check <- .check_maximum(best, lower, upper)
       }
-      check <- .check_maximum(best, lower, upper)
-      converged <- if (check$regular) {
-        check$distance <= 0.1
+      if (check$regular) {
+        converged <- check$distance <= 0.1
       } else {
-        best$optim$convergence == 0
+        converged <- best$optim$convergence == 0
       }
     }
+    converged <- converged && is.finite(check$distance)
 
     fisher_mle(
       par = best$optim$par,
@@ -135,20 +150,21 @@ fit.likelihood_model <- function(object, ...) {
 }
 
 # How far a solution is from the maximum: the length of the Newton step in
-# standard errors, leaving out parameters held at a bound. `unit` is about one
-# standard error of each parameter. `regular` is FALSE where the information
-# matrix is not positive definite, as at the edge of the support.
+# standard errors, leaving out parameters held at a bound. It is NA if the score
+# or Hessian is not finite. `unit` is about one standard error of each parameter.
+# `regular` is FALSE where the information matrix is not positive definite.
 .check_maximum <- function(solution, lower, upper) {
   par <- solution$optim$par
   info <- -as.matrix(solution$hessian)
   unit <- .profile_parameter_scale(par, 1 / sqrt(abs(diag(info))))
   slope <- solution$score * unit
-  held <- (par <= lower & slope < 0) | (par >= upper & slope > 0)
-  scaled_info <- (info * outer(unit, unit))[!held, !held, drop = FALSE]
-  if (all(held) || any(!is.finite(scaled_info), !is.finite(slope))) {
+  scaled_info <- info * outer(unit, unit)
+  if (any(!is.finite(scaled_info), !is.finite(slope))) {
     return(list(distance = NA_real_, unit = unit, regular = FALSE))
   }
-  curvature <- eigen(scaled_info, symmetric = TRUE)
+  held <- (par <= lower & slope < 0) | (par >= upper & slope > 0)
+  if (all(held)) return(list(distance = 0, unit = unit, regular = TRUE))
+  curvature <- eigen(scaled_info[!held, !held, drop = FALSE], symmetric = TRUE)
   step <- crossprod(curvature$vectors, slope[!held])^2 /
     pmax(abs(curvature$values), 1e-6)
   list(distance = sqrt(sum(step)), unit = unit,

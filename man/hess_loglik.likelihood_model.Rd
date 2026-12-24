@@ -9,8 +9,11 @@
 \arguments{
 \item{model}{The likelihood model}
 
-\item{control}{Custom arguments to pass to \code{numDeriv::hessian}. If given,
-they are used as they are, with the fixed steps of \code{numDeriv}.}
+\item{control}{Options for \code{numDeriv::hessian}: \code{method} and \code{method.args}.
+If given, \code{numDeriv::hessian} is used in place of
+\code{\link[algebraic.mle:numerical_fim]{algebraic.mle::numerical_fim()}}. If you set \code{eps} or \code{d} in \code{method.args},
+the steps of \code{numDeriv} are used as they are: 10 percent of the parameter,
+and fixed for parameters below about 2e-5.}
 
 \item{...}{Additional arguments (to pass into \code{loglik})}
 }
@@ -30,4 +33,8 @@ scale of each parameter, so standard errors do not depend on the units or
 the origin of the data. Where that is not available, for example because the
 log-likelihood is flat in some parameter, it uses \code{numDeriv::hessian} with
 steps that are reduced to suit the log-likelihood.
+
+At the edge of the support, such as the smallest observation for the
+threshold of a shifted exponential distribution, the second derivative cannot
+be measured. The Hessian then contains \code{NaN} or infinite values.
 }

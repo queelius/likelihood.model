@@ -44,11 +44,61 @@ test_that("shifting the data shifts a location estimate and not its standard err
   }
 })
 
+test_that("numDeriv options keep the score accurate for small parameters", {
+  x <- 1e6 * qexp(ppoints(50))
+  rate <- 1.3 / mean(x)
+  exact <- 50 / rate - sum(x)
+  for (control in list(list(method = "simple"), list(side = 1),
+                       list(method.args = list(r = 6)))) {
+    numerical <- score(exponential, control = control)(data.frame(x = x), rate)
+    expect_equal(numerical / exact, 1, tolerance = 0.01)
+  }
+})
+
+test_that("a fit whose derivatives cannot be evaluated has not converged", {
+  # A model that supplies derivatives which fail, as fixed steps do for a
+  # parameter near 1e-6
+  normal_mean <- function(score, hessian) {
+    model <- structure(list(score = score, hessian = hessian),
+                       class = c("supplied_model", "density_model", "likelihood_model"))
+    model$density <- function(x, par) dnorm(x, par[1], log = TRUE)
+    model
+  }
+  registerS3method("score", "supplied_model", function(model, ...) model$score,
+                   envir = asNamespace("likelihood.model"))
+  registerS3method("hess_loglik", "supplied_model",
+                   function(model, ...) model$hessian,
+                   envir = asNamespace("likelihood.model"))
+  slope <- function(df, par, ...) sum(df$x - par)
+  curvature <- function(df, par, ...) matrix(-nrow(df))
+  df <- data.frame(x = qnorm(ppoints(30)))
+
+  expect_true(fit(normal_mean(slope, curvature))(df, par = 2)$converged)
+  no_score <- fit(normal_mean(function(df, par, ...) NaN, curvature))
+  expect_false(no_score(df, par = 2)$converged)
+  no_hessian <- fit(normal_mean(slope, function(df, par, ...) matrix(NaN)))
+  expect_false(suppressWarnings(no_hessian(df, par = 2))$converged)
+  expect_false(suppressWarnings(no_hessian(df, par = 2, method = "SANN"))$converged)
+})
+
+test_that("rounding error does not become a standard error at the edge of the support", {
+  # Shifted exponential: the likelihood rises up to the smallest observation and
+  # is zero beyond it, so it has no curvature in the threshold
+  shifted <- density_model(function(x, par) dexp(x - par[1], par[2], log = TRUE))
+  for (smallest in c(0.3, 5, 4000)) {
+    df <- data.frame(x = smallest + qexp(ppoints(50)))
+    mle <- suppressWarnings(fit(shifted)(df, par = c(min(df$x) - 0.1, 1)))
+    expect_equal(coef(mle)[1], min(df$x), tolerance = 1e-4)
+    expect_false(is.finite(se(mle)[1]))
+  }
+})
+
 test_that("fit() keeps to its bounds", {
   df <- data.frame(x = qexp(ppoints(50), rate = 2))
   expect_gt(1 / mean(df$x), 1.5)
   mle <- fit(exponential)(df, par = 1, method = "L-BFGS-B", lower = 0.1, upper = 1.5)
   expect_equal(coef(mle), 1.5)
+  expect_true(mle$converged)
   mle <- fit(exponential)(df, par = 1, method = "Brent", lower = 0.1, upper = 10)
   expect_equal(coef(mle), 1 / mean(df$x), tolerance = 1e-6)
 })

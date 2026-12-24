@@ -1,22 +1,34 @@
-# likelihood.model (development version)
+# likelihood.model 1.1.0
 
 This version corrects wrong results that were returned without an error. Users
 of `fit()`, `sampler()`, `likelihood_interval()` or `fim()` should read the
 items below and recompute where they apply. Models that supply their own `fit()`
 method and derivatives are affected only by the items on `sampler()` and
-`likelihood_interval()`. `algebraic.mle` with `numerical_fim()` is required.
+`likelihood_interval()`. `algebraic.mle` 2.1.0 is required.
 
 * `fit()` could return its starting value, or stop short of the maximum, and
   report `converged = TRUE` when a parameter was large, such as a rate per second
   near 1e5. It now measures the distance to the maximum in standard errors,
   continues if it stopped short, and sets `converged = FALSE` if it cannot get
   there. Recompute fits whose parameters are far from 1 in size.
+* `fit()` reported `converged = TRUE` when the score or Hessian at the solution
+  was `NaN` or infinite, even if it had not moved from the starting value. It now
+  reports `FALSE`, because the distance to the maximum cannot be judged. This
+  includes estimates at the edge of the support, such as the threshold of a
+  shifted exponential distribution, where standard errors are `NA`. The help page
+  of `fit()` also says what `TRUE` means when the information matrix is not
+  positive definite.
 * Standard errors from the default `hess_loglik()` were wrong when a parameter
   was more than about 1000 times its standard error. For a logistic location near
   1e5 with standard error 0.55 it reported 2.5. The default `score()` had the same
   problem, and both failed with an error for parameters below about 2e-5, such as
   a failure rate per hour. Both now use steps that suit the log-likelihood. The
   default Monte Carlo `fim()` benefits too, and is slower.
+* `score()` with `control = list(method = "simple")` was several times too large
+  for small parameters, 4.3 times in one example with a rate near 1e-9. The
+  options in `control` now work with the same steps, unless you set `eps` or `d`
+  yourself. `hess_loglik()` with `control = list(method = "complex")` always
+  failed and now works.
 * Standard errors were `NA` when parameters differed in size by a factor of about
   1e8 or more, such as a Weibull shape and a scale of 1e9.
 * `sampler()` ignored extra arguments, such as a censoring time, `method` or
@@ -35,6 +47,9 @@ method and derivatives are affected only by the items on `sampler()` and
   effect and `Brent` always failed. Recompute fits where a bound matters.
 * `exponential_lifetime()` counted unknown censoring codes, such as `"left"` or
   `"Exact"`, as right-censored, and `NA` as exact. They are now errors.
+* `rmap()` on a fit now uses the delta method by default, as the vignette on
+  `algebraic.mle` always said. It used to be a Monte Carlo estimate. The change is
+  in `algebraic.mle` 2.1.0.
 * The README showed functions that were removed in 1.0.0. The documented coverage
   of the 1/15 and 1/32 likelihood intervals was too high: it is about 98% and 99%.
 

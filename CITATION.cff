@@ -11,8 +11,7 @@ authors:
 repository-code: "https://github.com/queelius/likelihood.model"
 url: "https://queelius.github.io/likelihood.model/"
 license: MIT
-version: 0.9.1
-date-released: "2026-02-02"
+version: 1.1.0
 keywords:
   - likelihood
   - maximum-likelihood-estimation
