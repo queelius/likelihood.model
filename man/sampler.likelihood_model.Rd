@@ -13,7 +13,8 @@
 
 \item{par}{Initial parameter values}
 
-\item{...}{Additional arguments to pass into the likelihood model}
+\item{...}{Additional arguments to pass into the likelihood model and its
+solver, for the original fit and for every resample}
 
 \item{nthreads}{The number of threads to use for parallelization}
 }
@@ -30,4 +31,8 @@ times and return the R MLEs.
 \details{
 This is the default method, but if you want to use a different method,
 you should define your own method for your likelihood model.
+
+Resamples that cannot be fitted, such as one in which every observation is
+censored, are left out with a warning that gives their number. The bootstrap
+distribution is then conditional on resamples that can be fitted.
 }

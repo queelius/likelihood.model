@@ -10,9 +10,9 @@ exponential_lifetime(ob_col, censor_col = NULL)
 \item{ob_col}{The name of the column containing observation times.}
 
 \item{censor_col}{Optional column name indicating censoring status.
-When provided, values should be \code{"exact"} for uncensored observations
-and \code{"right"} for right-censored observations. When \code{NULL}, all
-observations are treated as exact.}
+When provided, values must be \code{"exact"} for uncensored observations
+and \code{"right"} for right-censored observations; any other value, including
+\code{NA}, is an error. When \code{NULL}, all observations are treated as exact.}
 }
 \value{
 An \code{exponential_lifetime} likelihood model object

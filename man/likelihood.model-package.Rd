@@ -13,7 +13,7 @@ inference. The package is organized in layers:
 The \code{likelihood_model} "concept" -- an abstract interface that any model
 can implement. At minimum, implement \code{\link[=loglik]{loglik()}}. Optionally provide
 \code{\link[=score]{score()}} and \code{\link[=hess_loglik]{hess_loglik()}} for analytical derivatives; defaults use
-numerical differentiation via \code{numDeriv}.
+numerical differentiation.
 
 \strong{Core Infrastructure}:
 \itemize{

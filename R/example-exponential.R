@@ -18,9 +18,9 @@
 #'
 #' @param ob_col The name of the column containing observation times.
 #' @param censor_col Optional column name indicating censoring status.
-#'   When provided, values should be `"exact"` for uncensored observations
-#'   and `"right"` for right-censored observations. When `NULL`, all
-#'   observations are treated as exact.
+#'   When provided, values must be `"exact"` for uncensored observations
+#'   and `"right"` for right-censored observations; any other value, including
+#'   `NA`, is an error. When `NULL`, all observations are treated as exact.
 #' @return An `exponential_lifetime` likelihood model object
 #' @examples
 #' # Uncensored exponential data
@@ -152,17 +152,22 @@ fit.exponential_lifetime <- function(object, ...) {
 
 #' Fisher information matrix for exponential_lifetime
 #'
-#' Returns the analytical FIM: n / lambda^2 (1x1 matrix).
+#' Returns the analytical FIM (1x1 matrix). Without censoring it is
+#' n / lambda^2. If every unit is right-censored at `censor_time` it is
+#' n (1 - exp(-lambda * censor_time)) / lambda^2, the expected number of exact
+#' observations over lambda^2. As in `rdata()`, `censor_time` applies only to a
+#' model with a censoring column.
 #'
 #' @param model An exponential_lifetime model
 #' @param ... Additional arguments (ignored)
-#' @return A function(theta, n_obs, ...) computing the FIM
+#' @return A function(theta, n_obs, ..., censor_time = Inf) computing the FIM
 #' @export
 fim.exponential_lifetime <- function(model, ...) {
-  function(theta, n_obs, ...) {
-    lambda <- theta[1]
+  function(theta, n_obs, ..., censor_time = Inf) {
+    lambda <- theta[[1]]
     stopifnot(lambda > 0)
-    matrix(n_obs / lambda^2, nrow = 1, ncol = 1,
+    p_exact <- if (is.null(model$censor_col)) 1 else pexp(censor_time, lambda)
+    matrix(n_obs * p_exact / lambda^2, nrow = 1, ncol = 1,
            dimnames = list("lambda", "lambda"))
   }
 }
@@ -176,7 +181,7 @@ fim.exponential_lifetime <- function(model, ...) {
 #' @param model An exponential_lifetime model
 #' @param ... Additional arguments (ignored)
 #' @return A function(theta, n, censor_time, ...) that returns a data frame
-#' @importFrom stats rexp
+#' @importFrom stats rexp pexp
 #' @export
 rdata.exponential_lifetime <- function(model, ...) {
   function(theta, n, censor_time = Inf, ...) {
@@ -217,8 +222,11 @@ rdata.exponential_lifetime <- function(model, ...) {
     d <- n
   } else {
     censor <- df[[model$censor_col]]
-    exact <- is.na(censor) | censor == "exact"
-    d <- sum(exact)
+    if (length(censor) != n || !all(censor %in% c("exact", "right"))) {
+      stop(sprintf("Column '%s' must contain only \"exact\" or \"right\"",
+                   model$censor_col))
+    }
+    d <- sum(censor == "exact")
   }
 
   list(d = d, total_time = sum(x), n = n)

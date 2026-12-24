@@ -1,39 +1,115 @@
 ---
-title: "Likelihood model"
 output: github_document
 ---
 
-# R package: `likelihood.model`
+<!-- README.md is generated from README.Rmd. Edit that file, then run rmarkdown::render("README.Rmd"). -->
 
-```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = TRUE)
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(digits = 4)
 ```
 
-The R package `likelihood.model` is designed for specifying and using
-likelihood models for statistical inference.
+# likelihood.model
 
-The basic likelihood model is a concept that, in order for your object
-to satisfy, must implement a number of generic functions/methods. The package
-provides a class, `likelihood_contr_model`, which implements these functions
-and serves as a flexible framework for specifying likelihood models
-based on the idea of independent likelihood contributions for different
-types of observations, e.g., right-censored versus exact observations.
+Likelihood-based statistical inference in the Fisherian tradition for R.
 
-The package is designed to be used with the
-[`algebraic.mle`](https://github.com/queelius/algebraic.mle) package, which
-provides a framework for performing maximum likelihood estimation (MLE).
+You write a log-likelihood. The package supplies the rest: maximum likelihood
+estimates, standard errors, bootstrap, likelihood ratio tests, and inference
+from the likelihood itself (support, relative likelihood, likelihood intervals
+and profile likelihoods).
+
+For the usual distributions, and for data that mix exact, left-, right- and
+interval-censored observations, use the companion package
+[likelihood.contr](https://github.com/queelius/likelihood.contr), which builds
+models for this one.
 
 ## Installation
 
-You can install the development version of `likelihood.model` from
-[GitHub](https://github.com/queelius/likelihood.model) with:
+```r
+# From CRAN
+install.packages("likelihood.model")
 
-```{r install, eval=FALSE}
-if (!require(devtools)) {
-    install.packages("devtools")
-}
+# Development version from GitHub
 devtools::install_github("queelius/likelihood.model")
 ```
 
-See the [package website](https://queelius.github.io/likelihood.model/) for
-more information.
+## Quick start
+
+`exponential_lifetime()` is the model that comes with the package. It is an
+exponential distribution with optional right-censoring.
+
+```{r exponential, message = FALSE}
+library(likelihood.model)
+
+set.seed(1)
+lifetime <- rexp(100, rate = 0.5)
+df <- data.frame(
+  t      = pmin(lifetime, 3),
+  status = ifelse(lifetime > 3, "right", "exact")
+)
+
+model <- exponential_lifetime("t", censor_col = "status")
+mle <- fit(model)(df)
+
+coef(mle)
+se(mle)
+confint(mle)
+```
+
+A likelihood interval holds the parameter values that the data support well. It
+needs no repeated-sampling argument.
+
+```{r fisherian}
+# Values whose likelihood is at least 1/8 of the maximum
+likelihood_interval(mle, df, model, k = 8)
+
+# Log-likelihood ratio of 0.5 against 1
+evidence(model, df, c(lambda = 0.5), c(lambda = 1))
+```
+
+## Your own model
+
+A model is an object of class `likelihood_model` with a `loglik()` method. That
+method returns a function of the data and the parameters.
+
+```{r weibull}
+loglik.my_weibull <- function(model, ...) {
+  function(df, par, ...) {
+    if (any(par <= 0)) return(-Inf)
+    sum(dweibull(df$t, par["shape"], par["scale"], log = TRUE))
+  }
+}
+my_weibull <- structure(list(), class = c("my_weibull", "likelihood_model"))
+
+set.seed(2)
+df <- data.frame(t = rweibull(80, shape = 2, scale = 5))
+mle <- fit(my_weibull)(df, par = c(shape = 1, scale = 1))
+summary(mle)
+
+likelihood_interval(mle, df, my_weibull)
+```
+
+The score and Hessian are computed numerically unless you supply `score()` and
+`hess_loglik()` methods. A model with a closed-form estimate can supply its own
+`fit()` method, as `exponential_lifetime()` does.
+
+## Functions
+
+| Purpose | Functions |
+|---|---|
+| Model | `loglik()`, `score()`, `hess_loglik()`, `fim()`, `rdata()`, `assumptions()` |
+| Fit | `fit()`, `coef()`, `vcov()`, `se()`, `confint()`, `summary()` |
+| Likelihood inference | `support()`, `relative_likelihood()`, `likelihood_interval()`, `profile_loglik()`, `evidence()` |
+| Bootstrap | `sampler(model, df, par)(n)`, then `se()`, `bias()`, `confint()` |
+| Model comparison | `lrt()`, `AIC()`, `BIC()`, `deviance()` |
+
+Fitted models work with
+[algebraic.mle](https://github.com/queelius/algebraic.mle), for example `rmap()`
+for a function of the parameters, with standard errors from the delta method, and
+`marginal()` for a subset of the parameters.
+
+## Learn more
+
+- `vignette("getting-started", package = "likelihood.model")`
+- `vignette("exponential-lifetime", package = "likelihood.model")`
+- `vignette("algebraic-mle-integration", package = "likelihood.model")`

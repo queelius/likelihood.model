@@ -18,6 +18,9 @@ arguments:
 \itemize{
 \item \code{df}: The data frame
 \item \code{par}: The initial guess for the parameters
+\item \code{method}: The \code{optim} method, see above
+\item \code{lower}, \code{upper}: Bounds on the parameters, for the \code{L-BFGS-B} and \code{Brent}
+methods. \code{Brent} requires finite bounds.
 \item \code{control}: Control parameters for the optimization algorithm
 \item \code{...}: Additional arguments to pass into the likelihood model's
 constructed functions from \code{loglik}, \code{score}, and \code{hess_loglik}.
@@ -47,4 +50,27 @@ method, but it is slower and may require some tweaking. Regardless,
 if you do use \code{SANN}, you should follow it up with a local search
 method like \code{Nelder-Mead} to refine the solution.
 }
+
+\code{optim} works in the units of the parameters and can stop far from the
+maximum, while reporting convergence, when a parameter is very large or very
+small. The solver therefore checks the length of the Newton step from the
+solution, in standard errors. If it is more than 0.01, the search continues
+from there with each parameter measured in standard errors. If the result is
+still more than 0.1 standard errors from the maximum, \code{converged} is \code{FALSE}.
+For \code{SANN} the distance is not checked, so follow it with a local search.
+
+If the score or the Hessian at the solution is not finite, the distance cannot
+be judged and \code{converged} is \code{FALSE}. The solution may then be no better than
+the starting value. This also happens when the estimate is right but lies at
+the edge of the support, as for the threshold of a shifted exponential
+distribution, or at a bound very close to the edge of the parameter's domain,
+such as \code{lower = 1e-8} for a proportion.
+
+If the Hessian is finite but the information matrix is not positive definite,
+\code{converged} is what \code{optim} reported. \code{TRUE} then only means that \code{optim}
+stopped improving the log-likelihood. It does not show that the solution is a
+maximum: it can be a saddle point, or one of many equally good solutions, as
+when the data determine only the sum of two rates. Do not use the standard
+errors in that case. Look at \code{eigen(observed_fim(mle))} and try other starting
+values.
 }

@@ -116,3 +116,52 @@ test_that("domain fallback optimizes moving nuisance values independently of off
     expect_equal(profile$support, rep(-log(8), 2), tolerance = 1e-5)
   }
 })
+
+loglik.named_parameter <- function(model, ...) {
+  function(df, par, ...) {
+    # Named parameters are matched by name, unnamed ones by position
+    args <- if (is.null(names(par))) list(meanlog = par[1]) else as.list(par)
+    sum(do.call(dlnorm, c(list(df$x, log = TRUE), args)))
+  }
+}
+registerS3method("loglik", "named_parameter", loglik.named_parameter,
+                 envir = asNamespace("likelihood.model"))
+
+test_that("the interval of a single parameter is for that parameter", {
+  model <- structure(list(), class = c("named_parameter", "likelihood_model"))
+  df <- data.frame(x = qlnorm(ppoints(20)))
+  s2 <- mean(log(df$x)^2)
+  fitted <- fisher_mle(c(sdlog = sqrt(s2)), vcov = matrix(s2 / 40),
+                       loglik_val = loglik(model)(df, c(sdlog = sqrt(s2))))
+  bounds <- likelihood_interval(fitted, df, model)["sdlog", ]
+  # The support has the closed form n * (1 + log(r) - r) / 2, r = s2 / sdlog^2
+  r <- s2 / bounds^2
+  expect_equal(unname(20 * (1 + log(r) - r) / 2), rep(-log(8), 2), tolerance = 1e-5)
+  expect_lt(bounds[["lower"]], sqrt(s2))
+  expect_gt(bounds[["upper"]], sqrt(s2))
+})
+
+loglik.weibull_domain <- function(model, ...) {
+  function(df, par, ...) {
+    if (any(par <= 0)) return(-Inf)
+    sum(dweibull(df$x, par["shape"], par["scale"], log = TRUE))
+  }
+}
+registerS3method("loglik", "weibull_domain", loglik.weibull_domain,
+                 envir = asNamespace("likelihood.model"))
+
+test_that("small samples have profile bounds although a wide search leaves the domain", {
+  model <- structure(list(), class = c("weibull_domain", "likelihood_model"))
+  df <- data.frame(x = c(0.35, 0.8, 1.2, 1.9, 2.1, 2.6, 2.9, 3.3, 4.0, 5.2))
+  # The scale profiles out in closed form
+  profile <- function(shape) {
+    sum(dweibull(df$x, shape, mean(df$x^shape)^(1 / shape), log = TRUE))
+  }
+  peak <- optimize(profile, c(0.1, 10), maximum = TRUE, tol = 1e-10)
+  excess <- function(shape) profile(shape) - peak$objective + log(8)
+  expected <- c(uniroot(excess, c(0.05, peak$maximum), tol = 1e-9)$root,
+                uniroot(excess, c(peak$maximum, 20), tol = 1e-9)$root)
+  fitted <- fit(model)(df, par = c(shape = 1, scale = 2))
+  interval <- likelihood_interval(fitted, df, model, param = "shape")
+  expect_equal(as.numeric(interval), expected, tolerance = 1e-4)
+})

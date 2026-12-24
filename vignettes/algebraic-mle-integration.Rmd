@@ -27,12 +27,12 @@ packages:
 - **`algebraic.dist`** -- probability distribution objects with a common interface
   (`params`, `sampler`, `expectation`, etc.)
 - **`algebraic.mle`** -- maximum likelihood estimation infrastructure, defining
-  the `mle` class and generics like `params`, `nparams`, `observed_fim`, `rmap`,
+  the `mle_fit` class and generics like `params`, `nparams`, `observed_fim`, `rmap`,
   `marginal`, and `expectation`
 - **`likelihood.model`** -- likelihood model specification and Fisherian inference
 
 When you fit a model with `likelihood.model`, the result is a `fisher_mle`
-object that inherits from `algebraic.mle::mle`. This means all of the
+object that inherits from the `mle_fit` class of `algebraic.mle`. This means all of the
 `algebraic.mle` generics work on it directly:
 
 ```{r load, message=FALSE, warning=FALSE}
@@ -54,16 +54,15 @@ df <- data.frame(t = rexp(n, rate = true_lambda))
 model <- exponential_lifetime("t")
 mle_result <- fit(model)(df)
 
-# algebraic.mle generics -- these work because fisher_mle inherits from mle
+# algebraic.mle generics -- these work because fisher_mle inherits from mle_fit
 params(mle_result)
 nparams(mle_result)
 ```
 
-The MLE estimate is close to the true value (2.0), demonstrating good recovery
-with $n = 200$ observations. The `params()` and `nparams()` generics work
-identically to how they work on native `algebraic.mle::mle` objects -- because
-`fisher_mle` inherits from that class, the entire `algebraic.mle` interface is
-available without any adapter code.
+The data were simulated with a rate of 2. In this sample the estimate is about
+two standard errors too low, so the 95% intervals further down only just include
+or miss the true value. The `params()` and `nparams()` generics work as they do
+on native `algebraic.mle` objects, because `fisher_mle` inherits from that class.
 
 The `observed_fim()` function returns the observed Fisher information matrix,
 computed as the negative Hessian of the log-likelihood at the MLE:
@@ -93,9 +92,12 @@ $\widehat{\text{Var}}(\hat\theta) = I(\hat\theta)^{-1}$.
 
 ## Parameter Transformations via `rmap`
 
-One powerful feature of `algebraic.mle` is the `rmap()` function, which
-transforms MLE parameters using the delta method. This propagates uncertainty
-through nonlinear transformations.
+The `rmap()` function of `algebraic.mle` transforms the parameters of a fit and
+gives the result a covariance matrix. By default it uses the delta method: it
+treats the transformation as linear near the estimate. That is accurate when the
+standard errors are small enough for the curve to look straight over a few of
+them. With `method = "mc"` it simulates from the normal approximation to the
+estimate instead.
 
 For an Exponential($\lambda$) distribution, the mean lifetime is $1/\lambda$.
 We can transform our rate MLE to get an MLE for the mean lifetime:
@@ -136,8 +138,8 @@ params(derived_mle)
 se(derived_mle)
 ```
 
-Notice that the variance has the largest SE relative to its estimate -- second
-moments are inherently harder to estimate than first moments.
+The variance has the largest standard error relative to its estimate. It is the
+square of the mean, so its relative error is twice as large.
 
 ## Monte Carlo Expectations
 
@@ -264,7 +266,7 @@ with the `algebraic.mle` interface:
 | `mse()` | Mean squared error (equals `vcov` asymptotically) |
 | `AIC()` | Akaike information criterion |
 | `confint()` | Wald confidence intervals |
-| `rmap()` | Delta method parameter transformations |
+| `rmap()` | Functions of the parameters, by the delta method unless `method = "mc"` |
 | `marginal()` | Marginal sampling distributions |
 | `expectation()` | Monte Carlo expectations over sampling distribution |
 | `sampler()` | Asymptotic or bootstrap sampling function |

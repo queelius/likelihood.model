@@ -25,7 +25,7 @@ devtools::install_github("queelius/algebraic.dist")
 devtools::load_all()
 
 # Run tests
-testthat::test_file("tests/test.R")
+for (f in list.files("tests", "[.]R$", full.names = TRUE)) testthat::test_file(f)
 
 # Run test coverage analysis
 covr::package_coverage()
@@ -64,7 +64,7 @@ The package is organized in layers, reflected in the file naming convention.
 The package defines `likelihood_model` as a **concept** (not a concrete class) that objects must satisfy. To be a likelihood model, an object must:
 - Have class `"likelihood_model"` in its inheritance chain
 - Implement `loglik(model, ...)` method that returns a log-likelihood function
-- Optionally implement `score(model, ...)` and `hess_loglik(model, ...)` (defaults use numerical differentiation via `numDeriv`)
+- Optionally implement `score(model, ...)` and `hess_loglik(model, ...)` (defaults use numerical differentiation)
 
 Generic functions that operate on likelihood models:
 - `fit.likelihood_model()`: MLE solver using `optim`, returns `fisher_mle` objects
@@ -85,7 +85,8 @@ Generic functions that operate on likelihood models:
 ### Key Implementation Details
 
 - **Method dispatch**: Uses S3 generics. Models add `"likelihood_model"` to class vector to inherit default methods
-- **Numerical defaults**: `score.likelihood_model()` and `hess_loglik.likelihood_model()` use Richardson extrapolation with `r=6` via `numDeriv`
+- **Numerical defaults**: `hess_loglik.likelihood_model()` calls `algebraic.mle::numerical_fim()`, and `score.likelihood_model()` calls `numDeriv::grad` with steps from `.derivative_steps()`. Where `numerical_fim()` returns `NULL`, the Hessian comes from `numDeriv::hessian` with steps from the same function, and is not finite at the edge of the support. Both suit the scale of each parameter. Do not call `numDeriv` directly on a log-likelihood: its steps are proportional to the parameter and fail for very small or large ones
+- **Convergence check**: after `optim`, `fit.likelihood_model()` measures the Newton step in standard errors and continues from the solution if it stopped short (`.check_maximum()`). `converged` is `FALSE` if the score or Hessian is not finite. It is what `optim` said only if the Hessian is finite and the information matrix is not positive definite
 - **Optimization**: `fit.likelihood_model()` supports multiple `optim` methods (Nelder-Mead, BFGS, SANN, etc.). SANN useful for multimodal likelihoods but should be followed by local search
 - **Bootstrap**: `sampler.likelihood_model()` uses `boot::boot()` with multicore parallelization support
 
@@ -102,7 +103,9 @@ Generic functions that operate on likelihood models:
 - `R/example-exponential.R`: `exponential_lifetime` with closed-form MLE and right-censoring
 
 **Tests and vignettes**:
-- `tests/test.R`: ~236 unit tests covering core framework and exponential_lifetime
+- `tests/test.R`: unit tests covering core framework and exponential_lifetime
+- `tests/regression-fit.R`: units and origin of the data, bounds, bootstrap
+- `tests/regression-profile-domain.R`: profile likelihoods and intervals near the edge of a domain
 - `vignettes/getting-started.Rmd`: Quick introduction with examples
 - `vignettes/exponential-lifetime.Rmd`: Detailed exponential model coverage
 - `vignettes/algebraic-mle-integration.Rmd`: Three-package ecosystem demonstration
@@ -110,7 +113,7 @@ Generic functions that operate on likelihood models:
 ## Important Notes
 
 ### Testing and Coverage
-- `tests/test.R` contains ~236 tests covering all core infrastructure and the exponential_lifetime model
+- `tests/test.R` covers the core infrastructure and the exponential_lifetime model
 - When adding new features, write complete tests and run `covr::package_coverage()` to ensure coverage
 - Focus on testing edge cases: censored data, empty data frames, parameter validation
 - See vignettes for realistic examples to base tests on
@@ -126,13 +129,13 @@ Create a new class (like `exponential_lifetime`):
 For contribution-based models and standard distribution wrappers, use the `likelihood.contr` package.
 
 ### Performance Considerations
-- **Numerical differentiation is expensive**: Default `score` and `hess_loglik` use `numDeriv` with Richardson extrapolation (`r=6`)
+- **Numerical differentiation is expensive**: the defaults evaluate the log-likelihood about 10 times per parameter for a score, and more for a Hessian
 - Provide analytical derivatives whenever possible (see `example-exponential.R`)
 - Always validate inputs: check for NULL, positive values where required, sufficient sample size
 
 ### Package Dependencies
-- **Required**: `algebraic.mle` (>= 2.0.0), `generics`, `stats`, `numDeriv`, `boot`
-- **Suggested**: `mvtnorm`, `algebraic.dist`, `testthat` (>= 3.0.0), `knitr`, `rmarkdown`
+- **Required**: `algebraic.mle` (>= 2.1.0), `algebraic.dist` (>= 1.1.0), `generics`, `stats`, `numDeriv`, `boot`
+- **Suggested**: `mvtnorm`, `testthat` (>= 3.0.0), `knitr`, `rmarkdown`
 - **Roxygen2**: Version 7.3.3 for documentation generation
 
 ## Common Workflows

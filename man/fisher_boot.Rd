@@ -16,5 +16,6 @@ An object of class \code{c("fisher_boot", "fisher_mle", "mle_fit", "boot")}
 }
 \description{
 Creates a \code{fisher_boot} object representing bootstrap-based inference
-for maximum likelihood estimates.
+for maximum likelihood estimates. Replicates with missing values, such as
+resamples that could not be fitted, are left out.
 }

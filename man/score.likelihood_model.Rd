@@ -9,7 +9,10 @@
 \arguments{
 \item{model}{The likelihood model}
 
-\item{control}{Custom arguments to pass to \code{numDeriv::grad}.}
+\item{control}{Options for \code{numDeriv::grad}: \code{method}, \code{side} and
+\code{method.args}. If you set \code{eps} or \code{d} in \code{method.args}, the steps of
+\code{numDeriv} are used as they are. Those are fixed for parameters below about
+2e-5, and for every parameter if \code{method = "simple"}.}
 
 \item{...}{Additional arguments (to pass into \code{loglik})}
 }
@@ -19,4 +22,10 @@ A function to compute the score given a data frame and parameters
 \description{
 In case a \code{score} method is not provided, this function will be used.
 It computes the score by numerical differentiation of the log-likelihood.
+}
+\details{
+The step for each parameter is reduced until the log-likelihood is finite and
+changes smoothly across it. The score is then accurate for very small
+parameters, such as a failure rate per hour, and for parameters that are large
+next to their standard errors, such as a location far from zero.
 }

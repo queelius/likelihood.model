@@ -9,7 +9,11 @@
 \arguments{
 \item{model}{The likelihood model}
 
-\item{control}{Custom arguments to pass to \code{numDeriv::hessian}.}
+\item{control}{Options for \code{numDeriv::hessian}: \code{method} and \code{method.args}.
+If given, \code{numDeriv::hessian} is used in place of
+\code{\link[algebraic.mle:numerical_fim]{algebraic.mle::numerical_fim()}}. If you set \code{eps} or \code{d} in \code{method.args},
+the steps of \code{numDeriv} are used as they are: 10 percent of the parameter,
+and fixed for parameters below about 2e-5.}
 
 \item{...}{Additional arguments (to pass into \code{loglik})}
 }
@@ -22,4 +26,15 @@ In case a \code{hess_loglik} method is not provided, this function will be
 used.
 It computes the hessian of the log-likelihood function using numerical
 differentiation.
+}
+\details{
+By default it uses \code{\link[algebraic.mle:numerical_fim]{algebraic.mle::numerical_fim()}}, whose steps suit the
+scale of each parameter, so standard errors do not depend on the units or
+the origin of the data. Where that is not available, for example because the
+log-likelihood is flat in some parameter, it uses \code{numDeriv::hessian} with
+steps that are reduced to suit the log-likelihood.
+
+At the edge of the support, such as the smallest observation for the
+threshold of a shifted exponential distribution, the second derivative cannot
+be measured. The Hessian then contains \code{NaN} or infinite values.
 }

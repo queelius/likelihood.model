@@ -181,8 +181,8 @@ cat("  Match:", all.equal(analytical_hess[1, 1], numerical_hess[1, 1]), "\n")
 
 ## Fisher Information Matrix
 
-The expected Fisher information for Exponential($\lambda$) is
-$I(\lambda) = n / \lambda^2$. The model provides this analytically:
+Without censoring, the expected Fisher information for Exponential($\lambda$)
+is $I(\lambda) = n / \lambda^2$. The model provides this analytically:
 
 ```{r fim}
 fim_fn <- fim(model_small)
@@ -195,6 +195,14 @@ cat("FIM at MLE (lambda =", lambda_hat, "):\n")
 cat("  Analytical n/lambda^2:", n_obs / lambda_hat^2, "\n")
 cat("  fim() result:         ", fim_analytical[1, 1], "\n")
 cat("  Match:", all.equal(n_obs / unname(lambda_hat)^2, fim_analytical[1, 1]), "\n")
+```
+
+Censoring removes information. If every unit is right-censored at time $c$, the
+information is $n (1 - e^{-\lambda c}) / \lambda^2$. Give the censoring time to
+the information function:
+
+```{r fim-censored}
+fim(model_cens)(true_lambda, nrow(df_cens), censor_time = censor_time)
 ```
 
 ## Fisherian Likelihood Inference
@@ -256,8 +264,10 @@ legend("topright",
 ## Monte Carlo Validation with `rdata()`
 
 The `rdata()` method generates synthetic data from the model, enabling
-Monte Carlo studies. Here we verify that the MLE is unbiased and that the
-asymptotic standard error matches the empirical standard deviation:
+Monte Carlo studies. Here we check the bias of the MLE and compare its
+asymptotic standard error with the empirical standard deviation. The MLE is
+biased upward in finite samples: $E[\hat\lambda] = \lambda n / (n - 1)$, so the
+bias is $\lambda / (n - 1)$, about 1% of $\lambda$ here.
 
 ```{r monte-carlo, cache=TRUE}
 set.seed(42)
@@ -278,6 +288,7 @@ cat("Monte Carlo results (", n_sim, "simulations, n=", n_obs, "):\n")
 cat("  True lambda:       ", true_lambda, "\n")
 cat("  Mean of MLEs:      ", mean(mle_vals), "\n")
 cat("  Bias:              ", mean(mle_vals) - true_lambda, "\n")
+cat("  Theoretical bias:  ", true_lambda / (n_obs - 1), "\n")
 cat("  Empirical SE:      ", sd(mle_vals), "\n")
 cat("  Theoretical SE:    ", true_lambda / sqrt(n_obs), "\n")
 cat("  (SE = lambda/sqrt(n) from Fisher information)\n")

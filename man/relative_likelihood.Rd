@@ -31,8 +31,8 @@ R(theta) = L(theta) / L(theta_hat) = exp(S(theta))
 The relative likelihood is always between 0 and 1, with maximum 1 at the MLE.
 Common cutoff values:
 \itemize{
-\item R >= 0.15 (k=8): roughly equivalent to 95\% confidence
-\item R >= 0.10 (k=10): more conservative
-\item R >= 0.05 (k=20): very conservative
+\item R >= 1/8 = 0.125: roughly equivalent to 95\% confidence
+\item R >= 1/10 = 0.10: more conservative
+\item R >= 1/20 = 0.05: very conservative
 }
 }
