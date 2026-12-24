@@ -24,9 +24,12 @@ jobs:
           needs: coverage
       - name: Test coverage
         run: |
-          covr::codecov(
+          coverage <- covr::package_coverage(
             quiet = FALSE,
             clean = FALSE,
             install_path = file.path(normalizePath(Sys.getenv("RUNNER_TEMP"), winslash = "/"), "package")
           )
+          print(coverage)
+          # Codecov refuses an upload from a pull request without a token
+          if (Sys.getenv("GITHUB_EVENT_NAME") == "push") covr::codecov(coverage = coverage, quiet = FALSE)
         shell: Rscript {0}
