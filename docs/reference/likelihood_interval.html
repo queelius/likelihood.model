@@ -18,7 +18,7 @@ LI(k) = {theta : R(theta) &amp;gt;= 1/k} = {theta : S(theta) &amp;gt;= -log(k)}"
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">likelihood.model</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.9.1</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.1.0</span>
       </span>
     </div>
 
@@ -40,12 +40,6 @@ LI(k) = {theta : R(theta) &amp;gt;= 1/k} = {theta : S(theta) &amp;gt;= -log(k)}"
     </li>
     <li>
       <a href="../articles/getting-started.html">Getting Started with likelihood.model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-contributions.html">Likelihood contributions model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-name-model.html">Likelihood Named Distributions Model</a>
     </li>
   </ul></li>
 <li>
@@ -120,11 +114,21 @@ LI(k) = {theta : R(theta) &amp;gt;= 1/k} = {theta : S(theta) &amp;gt;= -log(k)}"
     <p>Unlike confidence intervals, likelihood intervals make no probability
 statements about the parameter. They simply identify the set of
 parameter values that are well-supported by the data.</p>
-<p>Common choices for k:</p><ul><li><p>k = 8: 1/8 likelihood interval (~95% CI equivalent)</p></li>
-<li><p>k = 15: 1/15 likelihood interval (~99% CI equivalent)</p></li>
-<li><p>k = 32: 1/32 likelihood interval (~99.9% CI equivalent)</p></li>
+<p>Common choices for k, with the coverage of the interval in large samples:</p><ul><li><p>k = 8: about 96%</p></li>
+<li><p>k = 15: about 98%</p></li>
+<li><p>k = 32: about 99%</p></li>
 </ul><p>For multivariate parameters, specify <code>param</code> to get a profile likelihood
 interval for that parameter (profiling over the others).</p>
+<p>Each bound is found by walking outward from the estimate until the relative
+likelihood falls below 1/k. The walk turns back where the likelihood cannot be
+evaluated, so an estimate close to the edge of its domain is not a problem.
+A bound that is not found is <code>NA</code>, with a warning.</p>
+<p>Profiling uses local BFGS optimization with a Nelder-Mead fallback when
+derivatives cross a parameter-domain boundary or optimization fails. Both
+start from the fitted nuisance parameters; neither infers constraints from
+parameter signs. Coupled domains can make the starting values infeasible at
+some profile values; an <code>NA</code> then indicates unavailable optimization, not an
+empty likelihood interval.</p>
     </div>
 
   </div>

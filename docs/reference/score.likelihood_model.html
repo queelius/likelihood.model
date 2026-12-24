@@ -18,7 +18,7 @@ It computes the score by numerical differentiation of the log-likelihood."><!-- 
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">likelihood.model</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.9.1</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.1.0</span>
       </span>
     </div>
 
@@ -40,12 +40,6 @@ It computes the score by numerical differentiation of the log-likelihood."><!-- 
     </li>
     <li>
       <a href="../articles/getting-started.html">Getting Started with likelihood.model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-contributions.html">Likelihood contributions model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-name-model.html">Likelihood Named Distributions Model</a>
     </li>
   </ul></li>
 <li>
@@ -90,7 +84,10 @@ It computes the score by numerical differentiation of the log-likelihood.</p>
 
 
 <dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
-<dd><p>Custom arguments to pass to <code><a href="https://rdrr.io/pkg/numDeriv/man/grad.html" class="external-link">numDeriv::grad</a></code>.</p></dd>
+<dd><p>Options for <code><a href="https://rdrr.io/pkg/numDeriv/man/grad.html" class="external-link">numDeriv::grad</a></code>: <code>method</code>, <code>side</code> and
+<code>method.args</code>. If you set <code>eps</code> or <code>d</code> in <code>method.args</code>, the steps of
+<code>numDeriv</code> are used as they are. Those are fixed for parameters below about
+2e-5, and for every parameter if <code>method = "simple"</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -100,6 +97,13 @@ It computes the score by numerical differentiation of the log-likelihood.</p>
     <div id="value">
     <h2>Value</h2>
     <p>A function to compute the score given a data frame and parameters</p>
+    </div>
+    <div id="details">
+    <h2>Details</h2>
+    <p>The step for each parameter is reduced until the log-likelihood is finite and
+changes smoothly across it. The score is then accurate for very small
+parameters, such as a failure rate per hour, and for parameters that are large
+next to their standard errors, such as a location far from zero.</p>
     </div>
 
   </div>

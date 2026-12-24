@@ -18,7 +18,7 @@ R(theta) = L(theta) / L(theta_hat) = exp(S(theta))"><!-- mathjax --><script src=
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">likelihood.model</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.9.1</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.1.0</span>
       </span>
     </div>
 
@@ -40,12 +40,6 @@ R(theta) = L(theta) / L(theta_hat) = exp(S(theta))"><!-- mathjax --><script src=
     </li>
     <li>
       <a href="../articles/getting-started.html">Getting Started with likelihood.model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-contributions.html">Likelihood contributions model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-name-model.html">Likelihood Named Distributions Model</a>
     </li>
   </ul></li>
 <li>
@@ -114,9 +108,9 @@ R(theta) = L(theta) / L(theta_hat) = exp(S(theta))</p>
     <div id="details">
     <h2>Details</h2>
     <p>The relative likelihood is always between 0 and 1, with maximum 1 at the MLE.
-Common cutoff values:</p><ul><li><p>R &gt;= 0.15 (k=8): roughly equivalent to 95% confidence</p></li>
-<li><p>R &gt;= 0.10 (k=10): more conservative</p></li>
-<li><p>R &gt;= 0.05 (k=20): very conservative</p></li>
+Common cutoff values:</p><ul><li><p>R &gt;= 1/8 = 0.125: roughly equivalent to 95% confidence</p></li>
+<li><p>R &gt;= 1/10 = 0.10: more conservative</p></li>
+<li><p>R &gt;= 1/20 = 0.05: very conservative</p></li>
 </ul></div>
 
   </div>

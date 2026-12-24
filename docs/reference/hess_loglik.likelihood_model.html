@@ -20,7 +20,7 @@ differentiation."><!-- mathjax --><script src="https://cdnjs.cloudflare.com/ajax
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">likelihood.model</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.9.1</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">1.1.0</span>
       </span>
     </div>
 
@@ -42,12 +42,6 @@ differentiation."><!-- mathjax --><script src="https://cdnjs.cloudflare.com/ajax
     </li>
     <li>
       <a href="../articles/getting-started.html">Getting Started with likelihood.model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-contributions.html">Likelihood contributions model</a>
-    </li>
-    <li>
-      <a href="../articles/likelihood-name-model.html">Likelihood Named Distributions Model</a>
     </li>
   </ul></li>
 <li>
@@ -94,7 +88,11 @@ differentiation.</p>
 
 
 <dt id="arg-control">control<a class="anchor" aria-label="anchor" href="#arg-control"></a></dt>
-<dd><p>Custom arguments to pass to <code><a href="https://rdrr.io/pkg/numDeriv/man/hessian.html" class="external-link">numDeriv::hessian</a></code>.</p></dd>
+<dd><p>Options for <code><a href="https://rdrr.io/pkg/numDeriv/man/hessian.html" class="external-link">numDeriv::hessian</a></code>: <code>method</code> and <code>method.args</code>.
+If given, <code><a href="https://rdrr.io/pkg/numDeriv/man/hessian.html" class="external-link">numDeriv::hessian</a></code> is used in place of
+<code><a href="https://queelius.github.io/algebraic.mle/reference/numerical_fim.html" class="external-link">algebraic.mle::numerical_fim()</a></code>. If you set <code>eps</code> or <code>d</code> in <code>method.args</code>,
+the steps of <code>numDeriv</code> are used as they are: 10 percent of the parameter,
+and fixed for parameters below about 2e-5.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
@@ -105,6 +103,17 @@ differentiation.</p>
     <h2>Value</h2>
     <p>A function(df, par, ...) that computes the Hessian matrix of the
 log-likelihood evaluated at <code>par</code> given data <code>df</code>.</p>
+    </div>
+    <div id="details">
+    <h2>Details</h2>
+    <p>By default it uses <code><a href="https://queelius.github.io/algebraic.mle/reference/numerical_fim.html" class="external-link">algebraic.mle::numerical_fim()</a></code>, whose steps suit the
+scale of each parameter, so standard errors do not depend on the units or
+the origin of the data. Where that is not available, for example because the
+log-likelihood is flat in some parameter, it uses <code><a href="https://rdrr.io/pkg/numDeriv/man/hessian.html" class="external-link">numDeriv::hessian</a></code> with
+steps that are reduced to suit the log-likelihood.</p>
+<p>At the edge of the support, such as the smallest observation for the
+threshold of a shifted exponential distribution, the second derivative cannot
+be measured. The Hessian then contains <code>NaN</code> or infinite values.</p>
     </div>
 
   </div>

@@ -1,6 +1,8 @@
 <urlset xmlns = 'http://www.sitemaps.org/schemas/sitemap/0.9'>
 <url><loc>/404.html</loc></url>
 <url><loc>/CLAUDE.html</loc></url>
+<url><loc>/CODE_OF_CONDUCT.html</loc></url>
+<url><loc>/CONTRIBUTING.html</loc></url>
 <url><loc>/LICENSE-text.html</loc></url>
 <url><loc>/articles/algebraic-mle-integration.html</loc></url>
 <url><loc>/articles/exponential-lifetime.html</loc></url>
@@ -66,6 +68,7 @@
 <url><loc>/reference/likelihood.model-package.html</loc></url>
 <url><loc>/reference/likelihood_contr_model.html</loc></url>
 <url><loc>/reference/likelihood_exact_normal.html</loc></url>
+<url><loc>/reference/likelihood_exact_weibull.html</loc></url>
 <url><loc>/reference/likelihood_interval.html</loc></url>
 <url><loc>/reference/likelihood_model.html</loc></url>
 <url><loc>/reference/likelihood_model_boot.html</loc></url>
@@ -76,6 +79,7 @@
 <url><loc>/reference/loglik.likelihood_contr_model.html</loc></url>
 <url><loc>/reference/loglik.likelihood_exact_normal.html</loc></url>
 <url><loc>/reference/loglik.likelihood_exact_weibull.html</loc></url>
+<url><loc>/reference/loglik.likelihood_model.html</loc></url>
 <url><loc>/reference/loglik.likelihood_name.html</loc></url>
 <url><loc>/reference/loglik.likelihood_name_model.html</loc></url>
 <url><loc>/reference/loglik.weibull_uncensored.html</loc></url>
@@ -96,6 +100,7 @@
 <url><loc>/reference/print.fisher_mle.html</loc></url>
 <url><loc>/reference/print.likelihood_interval.html</loc></url>
 <url><loc>/reference/print.likelihood_model.html</loc></url>
+<url><loc>/reference/print.lrt_result.html</loc></url>
 <url><loc>/reference/print.profile_loglik.html</loc></url>
 <url><loc>/reference/print.summary_fisher_mle.html</loc></url>
 <url><loc>/reference/profile_loglik.html</loc></url>
@@ -103,6 +108,7 @@
 <url><loc>/reference/pval.hypothesis_test.html</loc></url>
 <url><loc>/reference/rdata.exponential_lifetime.html</loc></url>
 <url><loc>/reference/rdata.html</loc></url>
+<url><loc>/reference/rdata.likelihood_model.html</loc></url>
 <url><loc>/reference/relative_likelihood.html</loc></url>
 <url><loc>/reference/sampler.fisher_boot.html</loc></url>
 <url><loc>/reference/sampler.fisher_mle.html</loc></url>
